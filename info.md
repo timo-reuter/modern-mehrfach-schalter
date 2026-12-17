@@ -5,19 +5,22 @@ Eine moderne Home-Assistant-Schalterkarte für **1 bis 6 Geräte** (`switch`, `i
 ## Highlights
 
 - **1 bis 6 Schalter in einer Karte:** Automatisches Raster (`1`, `2`, `3`, `2×2`, `3×2`) oder Listen-Ansicht.
+- **Hero-Zeile mit KPI-Kacheln:** Aktiv-Anzeige, Status-Pill und die drei Kennzahlen **Aktiv**, **Aus** und **Letzte** (mit „seit HH:MM" aus `last_changed`).
 - **Master-Steuerung:** Blendet ab 2 Schaltern automatisch **Alle aus / Alle an** im Header ein.
-- **Dark- & Light-Mode:** Passt sich nahtlos deinem Home-Assistant-Theme an.
-- **Live-Konfigurator & UI-Editor:** Akzentfarbe, Layout und kompakte Darstellung lassen sich live anpassen und als YAML exportieren.
+- **Ambient-Glow, Dark- & Light-Mode:** Passt sich nahtlos deinem Home-Assistant-Theme an.
+- **Live-Konfigurator & UI-Editor:** Akzentfarbe, Layout und Sichtbarkeit von Kopf, Hero und Fußzeile lassen sich live anpassen und als YAML exportieren.
 
 ## Beispiel-Konfiguration
 
 ```yaml
 type: custom:modern-mehrfach-schalter
 title: "Wohnzimmer"
-accent_color: "#10b981"
+accent_color: "#f97316"
 layout: grid
 show_master: true
 show_header: true
+show_hero: true
+show_footer: true
 compact: false
 entities:
   - entity: switch.fernseher

@@ -14,11 +14,14 @@ Dunkel:
 
 ## Funktionen
 
-- Dynamisches Layout (1–6 Schalter): 1 Schalter volle Breite, 2 oder 4 Schalter 2-spaltiges Raster, 3, 5 oder 6 Schalter 3-spaltiges Raster, alternativ Listen-Ansicht (`layout: list`)
-- Master-Schalter: steuert ab 2 Geräten alle Schalter gemeinsam (Alle aus / Alle an), auch domainübergreifend
-- Dark & Light Mode: nutzt die Theme-Variablen von Home Assistant und passt Kontrast sowie Ambient-Glow automatisch an
-- Visueller UI-Editor: Entitäten, Namen, MDI-Icons, Farben und Layout direkt im Dashboard-Editor einrichten
-- Live-Konfigurator: Zahnrad-Menü für schnelle Farb- und Layout-Tests inklusive 1-Klick-YAML-Export
+- **1 bis 6 Geräte in einer Karte:** dynamisches Raster (1 volle Breite, 2 und 4 im 2er-Raster, 3, 5 und 6 im 3er-Raster) oder Listen-Ansicht (`layout: list`)
+- **Hero-Zeile:** großer Kartenkopf mit Aktiv-Anzeige, Status-Pill und Titel/Untertitel
+- **KPI-Kacheln:** drei Kennzahlen auf einen Blick – **Aktiv**, **Aus** und **Letzte** (letzte Änderung mit „seit HH:MM" aus `last_changed`)
+- **Master-Schalter:** steuert ab 2 Geräten alle Schalter gemeinsam (Alle aus / Alle an), auch domainübergreifend
+- **Ambient-Glow und Dark/Light:** nutzt die Theme-Variablen von Home Assistant, passt Kontrast und Leuchtschein automatisch an
+- **Live-Konfigurator:** Zahnrad-Menü für Farb-, Layout- und Ansichtstests inklusive 1-Klick-YAML-Export
+- **Visueller UI-Editor:** Entitäten, Namen, MDI-Icons, Farben und Layout direkt im Dashboard-Editor einrichten
+- **Akzentfarben:** Orange (Standard), Smaragd, Blau, Bernstein, Violett, Cyan
 
 ## Installation
 
@@ -42,10 +45,12 @@ Dunkel:
 type: custom:modern-mehrfach-schalter
 title: Wohnzimmer
 subtitle: ""
-accent_color: "#10b981"
+accent_color: "#f97316"
 layout: grid
 show_master: true
 show_header: true
+show_hero: true
+show_footer: true
 compact: false
 entities:
   - entity: switch.fernseher
@@ -61,6 +66,19 @@ entities:
     name: Ladestation
     icon: mdi:ev-plug-type2
 ```
+
+| Option | Standard | Beschreibung |
+|---|---|---|
+| `title` | `Schalter` | Kartentitel im Kopf |
+| `subtitle` | leer | Untertitel unter dem Titel |
+| `accent_color` | `#f97316` | Akzentfarbe der Karte |
+| `layout` | `grid` | `grid` oder `list` |
+| `show_master` | `true` | Master-Schalter ab 2 Geräten |
+| `show_header` | `true` | Kopfzeile anzeigen |
+| `show_hero` | `true` | Hero-Zeile mit Status anzeigen |
+| `show_footer` | `true` | Fußzeile anzeigen |
+| `compact` | `false` | kompakte Darstellung |
+| `entities` | – | 1 bis 6 Einträge mit `entity`, `name`, `icon` |
 
 ## Lizenz
 
