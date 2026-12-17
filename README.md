@@ -2,6 +2,16 @@
 
 Eine moderne Home-Assistant-Karte zum Schalten von 1 bis 6 Geräten (`switch`, `input_boolean`, `light`, `fan`). Im selben Design wie die Modern Temperature Chart Card und der Modern Mehrfach-Dimm-Schalter.
 
+## Screenshots
+
+Hell:
+
+![Modern Mehrfach-Schalter hell](mehrfach-schalter-hell.png)
+
+Dunkel:
+
+![Modern Mehrfach-Schalter dunkel](mehrfach-schalter-dunkel.png)
+
 ## Funktionen
 
 - Dynamisches Layout (1–6 Schalter): 1 Schalter volle Breite, 2 oder 4 Schalter 2-spaltiges Raster, 3, 5 oder 6 Schalter 3-spaltiges Raster, alternativ Listen-Ansicht (`layout: list`)

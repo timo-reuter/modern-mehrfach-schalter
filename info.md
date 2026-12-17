@@ -33,3 +33,9 @@ entities:
     name: "Ladestation"
     icon: "mdi:ev-plug-type2"
 ```
+
+## Screenshots
+
+![Modern Mehrfach-Schalter hell](mehrfach-schalter-hell.png)
+
+![Modern Mehrfach-Schalter dunkel](mehrfach-schalter-dunkel.png)

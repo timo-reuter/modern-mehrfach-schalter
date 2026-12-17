@@ -1,19 +1,20 @@
 /**
- * Modern Mehrfach-Schalter for Home Assistant (v1.0)
+ * Modern Mehrfach-Schalter for Home Assistant (v1.1)
  * Design-System passend zur modern-temp-card & modern-mehrfach-dimm-schalter:
+ * - Hero-Zeile mit großer Aktiv-Anzeige (z. B. 2 / 4), Status-Pill & 3 KPI-Kacheln (Aktiv, Aus, Letzte)
  * - Flexibel für 1 bis 6 Schalter (switch.*, input_boolean.*, light.*, fan.*)
  * - Automatisches Raster je nach Anzahl (1 = Einzelkachel, 2 = 2 Spalten, 3 = 3 Spalten, 4 = 2×2, 5–6 = 3×2)
- * - Master-Steuerung ("Alle ein / Alle aus") automatisch ab 2 Schaltern
- * - Ambient-Glow, Icon-Badges, Status-Pills & Dark-/Light-Mode-Support
- * - Live-Einstellungsmenü (Zahnrad) + YAML-Export + HA UI Card Editor
+ * - Echte "seit HH:MM"-Zeiten über Home Assistant last_changed
+ * - Master-Steuerung ("Alle aus / Alle an") automatisch ab 2 Schaltern
+ * - Ambient-Glow, Dark-/Light-Mode-Support, Live-Konfigurator + YAML-Export + HA UI Card Editor
  */
 
 const ACCENT_SWATCHES = [
-  '#10b981', // Smaragd (Standard)
+  '#f97316', // Orange (wie im Screenshot)
+  '#10b981', // Smaragd
   '#3b82f6', // Blau
   '#f59e0b', // Bernstein
   '#8b5cf6', // Violett
-  '#ef4444', // Rot
   '#06b6d4'  // Cyan
 ];
 
@@ -42,19 +43,21 @@ class ModernMehrfachSchalter extends HTMLElement {
           icon: 'mdi:power'
         }))
       : [
-          { entity: 'switch.steckdose_1', name: 'Schalter 1', icon: 'mdi:power' },
-          { entity: 'switch.steckdose_2', name: 'Schalter 2', icon: 'mdi:power' },
-          { entity: 'switch.steckdose_3', name: 'Schalter 3', icon: 'mdi:power' },
-          { entity: 'switch.steckdose_4', name: 'Schalter 4', icon: 'mdi:power' }
+          { entity: 'switch.stehlampe', name: 'Stehlampe', icon: 'mdi:floor-lamp' },
+          { entity: 'switch.tv_sound', name: 'TV & Sound', icon: 'mdi:television' },
+          { entity: 'switch.leselampe', name: 'Leselampe', icon: 'mdi:lightbulb-outline' },
+          { entity: 'switch.steckdose_sofa', name: 'Steckdose Sofa', icon: 'mdi:power-socket-eu' }
         ];
 
     return {
-      title: 'Schalter',
+      title: 'Wohnzimmer',
       subtitle: '',
-      accent_color: '#10b981',
+      accent_color: '#f97316',
       layout: 'grid',
       show_master: true,
       show_header: true,
+      show_hero: true,
+      show_footer: true,
       compact: false,
       entities
     };
@@ -91,10 +94,12 @@ class ModernMehrfachSchalter extends HTMLElement {
     this._config = {
       title: config.title !== undefined ? String(config.title) : 'Schalter',
       subtitle: config.subtitle !== undefined ? String(config.subtitle) : '',
-      accent_color: config.accent_color || '#10b981',
+      accent_color: config.accent_color || '#f97316',
       layout: config.layout === 'list' ? 'list' : 'grid',
       show_master: config.show_master !== false,
       show_header: config.show_header !== false,
+      show_hero: config.show_hero !== false,
+      show_footer: config.show_footer !== false,
       compact: config.compact === true,
       entities
     };
@@ -104,6 +109,8 @@ class ModernMehrfachSchalter extends HTMLElement {
       layout: this._config.layout,
       show_master: this._config.show_master,
       show_header: this._config.show_header,
+      show_hero: this._config.show_hero,
+      show_footer: this._config.show_footer,
       compact: this._config.compact
     });
 
@@ -125,8 +132,10 @@ class ModernMehrfachSchalter extends HTMLElement {
 
   getCardSize() {
     const n = this._config.entities?.length || 1;
-    if (this._config.layout === 'list') return Math.max(2, n + 1);
-    return n <= 3 ? 2 : 3;
+    let size = this._config.show_hero ? 3 : 2;
+    if (this._config.layout === 'list') size += Math.max(1, n - 1);
+    else if (n > 3) size += 1;
+    return size;
   }
 
   getGridOptions() {
@@ -146,10 +155,10 @@ class ModernMehrfachSchalter extends HTMLElement {
   }
 
   _hexToRgb(hex) {
-    const clean = String(hex || '#10b981').replace('#', '');
+    const clean = String(hex || '#f97316').replace('#', '');
     const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
     const num = parseInt(full, 16);
-    if (!Number.isFinite(num)) return { r: 16, g: 185, b: 129 };
+    if (!Number.isFinite(num)) return { r: 249, g: 115, b: 22 };
     return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
   }
 
@@ -165,6 +174,22 @@ class ModernMehrfachSchalter extends HTMLElement {
     return 3; // 3, 5, 6
   }
 
+  _getLayoutBadgeText(count) {
+    if (this._config.layout === 'list') return `Liste · ${count}`;
+    if (count === 1) return 'Einzel · 1×1';
+    if (count === 2) return 'Grid · 2×1';
+    if (count === 3) return 'Grid · 3×1';
+    if (count === 4) return 'Grid · 2×2';
+    return `Grid · 3×2`;
+  }
+
+  _formatTime(isoString) {
+    if (!isoString) return '';
+    const d = new Date(isoString);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  }
+
   _getEntityInfo(item) {
     const stateObj = this._hass?.states?.[item.entity];
     if (!stateObj) {
@@ -174,6 +199,7 @@ class ModernMehrfachSchalter extends HTMLElement {
         icon: item.icon || 'mdi:power',
         on: false,
         unavailable: true,
+        lastChangedTs: 0,
         stateText: 'Nicht verfügbar'
       };
     }
@@ -181,6 +207,9 @@ class ModernMehrfachSchalter extends HTMLElement {
     const unavailable = stateObj.state === 'unavailable' || stateObj.state === 'unknown';
     const on = stateObj.state === 'on';
     const fallbackIcon = stateObj.attributes?.icon || this._defaultIconForDomain(item.entity);
+    const lastChanged = stateObj.last_changed || '';
+    const lastChangedTs = lastChanged ? new Date(lastChanged).getTime() : 0;
+    const since = on ? this._formatTime(lastChanged) : '';
 
     return {
       entity: item.entity,
@@ -188,7 +217,8 @@ class ModernMehrfachSchalter extends HTMLElement {
       icon: item.icon || fallbackIcon,
       on,
       unavailable,
-      stateText: unavailable ? 'Nicht verfügbar' : on ? 'Ein' : 'Aus'
+      lastChangedTs,
+      stateText: unavailable ? 'Nicht verfügbar' : on ? (since ? `Ein · seit ${since}` : 'Ein') : 'Aus'
     };
   }
 
@@ -237,11 +267,11 @@ class ModernMehrfachSchalter extends HTMLElement {
         <div class="top-row">
           <div class="identity">
             <div class="icon-badge" id="${this._uid}-header-badge">
-              <ha-icon icon="mdi:toggle-switch-variant"></ha-icon>
+              <ha-icon icon="mdi:power"></ha-icon>
             </div>
             <div class="title-stack">
               <span class="card-title" id="${this._uid}-title">${this._esc(this._config.title)}</span>
-              <span class="card-subtitle" id="${this._uid}-subtitle">${this._esc(this._config.subtitle || `${count} ${count === 1 ? 'Schalter' : 'Schalter'}`)}</span>
+              <span class="card-subtitle" id="${this._uid}-subtitle">${this._esc(this._config.subtitle || `${count} Schalter · einzeln und gemeinsam`)}</span>
             </div>
           </div>
 
@@ -259,6 +289,58 @@ class ModernMehrfachSchalter extends HTMLElement {
               </svg>
             </button>
           </div>
+        </div>
+      `
+      : '';
+
+    const heroHtml = this._config.show_hero
+      ? `
+        <div class="hero-row">
+          <div class="current-block">
+            <div class="hero-count" id="${this._uid}-hero-count">
+              0<span class="hero-total"> / ${count}</span>
+            </div>
+            <div class="status-pill">
+              <span class="status-dot" id="${this._uid}-status-dot"></span>
+              <span id="${this._uid}-status-text">Alle ausgeschaltet</span>
+            </div>
+          </div>
+
+          <div class="kpi-cards">
+            <div class="kpi-box">
+              <div class="kpi-head">
+                <span>Aktiv</span>
+                <span class="kpi-dot" id="${this._uid}-kpi-dot-on"></span>
+              </div>
+              <div class="kpi-val" id="${this._uid}-kpi-on">0 / ${count}</div>
+              <div class="kpi-sub">Eingeschaltet</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-head">
+                <span>Aus</span>
+                <span class="kpi-dot" id="${this._uid}-kpi-dot-off"></span>
+              </div>
+              <div class="kpi-val" id="${this._uid}-kpi-off">${count}</div>
+              <div class="kpi-sub">Standby / Aus</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-head">
+                <span>Letzte</span>
+                <span class="kpi-dot" id="${this._uid}-kpi-dot-last"></span>
+              </div>
+              <div class="kpi-val kpi-val-text" id="${this._uid}-kpi-last">–</div>
+              <div class="kpi-sub" id="${this._uid}-kpi-last-sub">geschaltet</div>
+            </div>
+          </div>
+        </div>
+      `
+      : '';
+
+    const footerHtml = this._config.show_footer
+      ? `
+        <div class="footer-bar">
+          <span>Kachel oder Schalter tippen: Ein/Aus · Layout passt sich automatisch an 1–6 Schalter an</span>
+          <span class="layout-badge">${this._getLayoutBadgeText(count)}</span>
         </div>
       `
       : '';
@@ -287,9 +369,9 @@ class ModernMehrfachSchalter extends HTMLElement {
         :host {
           display: block;
           --mms-bg: var(--ha-card-background, var(--card-background-color, #18191c));
-          --mms-surface: var(--secondary-background-color, rgba(127, 127, 127, 0.08));
+          --mms-surface: var(--secondary-background-color, rgba(255, 255, 255, 0.035));
           --mms-surface-hover: rgba(127, 127, 127, 0.14);
-          --mms-border: var(--divider-color, rgba(127, 127, 127, 0.18));
+          --mms-border: var(--divider-color, rgba(255, 255, 255, 0.08));
           --mms-text: var(--primary-text-color, #f3f4f6);
           --mms-muted: var(--secondary-text-color, #9ca3af);
           --mms-radius: var(--ha-card-border-radius, 18px);
@@ -301,7 +383,7 @@ class ModernMehrfachSchalter extends HTMLElement {
           color: var(--mms-text);
           border-radius: var(--mms-radius);
           border: 1px solid var(--mms-border);
-          padding: 18px 20px;
+          padding: 20px 24px 16px 24px;
           box-sizing: border-box;
           font-family: var(--paper-font-body1_-_font-family, system-ui, -apple-system, sans-serif);
           position: relative;
@@ -312,12 +394,12 @@ class ModernMehrfachSchalter extends HTMLElement {
           position: absolute;
           top: -70px;
           left: -50px;
-          width: 260px;
-          height: 200px;
+          width: 280px;
+          height: 210px;
           border-radius: 50%;
           background: var(--mms-accent);
           opacity: 0;
-          filter: blur(55px);
+          filter: blur(58px);
           pointer-events: none;
           transition: opacity 0.35s ease, background 0.35s ease;
         }
@@ -329,18 +411,17 @@ class ModernMehrfachSchalter extends HTMLElement {
           align-items: center;
           gap: 12px;
           flex-wrap: wrap;
-          margin-bottom: 14px;
         }
 
         .identity {
           display: flex;
           align-items: center;
-          gap: 12px;
+          gap: 13px;
         }
 
         .icon-badge {
-          width: 40px;
-          height: 40px;
+          width: 42px;
+          height: 42px;
           border-radius: 12px;
           display: flex;
           align-items: center;
@@ -356,18 +437,18 @@ class ModernMehrfachSchalter extends HTMLElement {
         .title-stack {
           display: flex;
           flex-direction: column;
-          gap: 1px;
+          gap: 2px;
         }
 
         .card-title {
-          font-size: 1.05rem;
+          font-size: 1.08rem;
           font-weight: 700;
           letter-spacing: -0.01em;
           color: var(--mms-text);
         }
 
         .card-subtitle {
-          font-size: 0.77rem;
+          font-size: 0.78rem;
           color: var(--mms-muted);
         }
 
@@ -379,9 +460,9 @@ class ModernMehrfachSchalter extends HTMLElement {
 
         .master-tabs {
           display: inline-flex;
-          background: var(--mms-surface);
+          background: rgba(0, 0, 0, 0.22);
           border: 1px solid var(--mms-border);
-          border-radius: 10px;
+          border-radius: 11px;
           padding: 3px;
           gap: 2px;
         }
@@ -391,10 +472,10 @@ class ModernMehrfachSchalter extends HTMLElement {
           border: none;
           background: transparent;
           color: var(--mms-muted);
-          font-size: 0.75rem;
+          font-size: 0.76rem;
           font-weight: 600;
-          padding: 5px 10px;
-          border-radius: 7px;
+          padding: 5px 11px;
+          border-radius: 8px;
           cursor: pointer;
           transition: all 0.18s ease;
         }
@@ -412,11 +493,11 @@ class ModernMehrfachSchalter extends HTMLElement {
         .gear-btn {
           appearance: none;
           border: 1px solid var(--mms-border);
-          background: var(--mms-surface);
+          background: rgba(0, 0, 0, 0.22);
           color: var(--mms-muted);
-          width: 30px;
-          height: 30px;
-          border-radius: 9px;
+          width: 32px;
+          height: 32px;
+          border-radius: 10px;
           display: inline-flex;
           align-items: center;
           justify-content: center;
@@ -430,8 +511,119 @@ class ModernMehrfachSchalter extends HTMLElement {
           border-color: var(--mms-accent);
         }
 
+        .hero-row {
+          position: relative;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 16px;
+          margin-top: 16px;
+          flex-wrap: wrap;
+        }
+
+        .current-block {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          flex-wrap: wrap;
+        }
+
+        .hero-count {
+          font-size: 2.5rem;
+          font-weight: 700;
+          line-height: 1;
+          letter-spacing: -0.03em;
+          font-variant-numeric: tabular-nums;
+          color: var(--mms-accent);
+          transition: color 0.3s ease;
+        }
+
+        .hero-total {
+          font-size: 1.35rem;
+          font-weight: 500;
+          color: var(--mms-muted);
+        }
+
+        .status-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          padding: 5px 12px;
+          border-radius: 999px;
+          background: var(--mms-surface);
+          border: 1px solid var(--mms-border);
+          font-size: 0.78rem;
+          font-weight: 600;
+          color: var(--mms-text);
+        }
+
+        .status-dot {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: #6b7280;
+          flex-shrink: 0;
+        }
+
+        .kpi-cards {
+          display: flex;
+          align-items: stretch;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+
+        .kpi-box {
+          min-width: 108px;
+          background: var(--mms-surface);
+          border: 1px solid var(--mms-border);
+          border-radius: 12px;
+          padding: 10px 14px;
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+        }
+
+        .kpi-head {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          font-size: 0.73rem;
+          color: var(--mms-muted);
+        }
+
+        .kpi-dot {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: #6b7280;
+          flex-shrink: 0;
+        }
+
+        .kpi-val {
+          font-size: 1.06rem;
+          font-weight: 700;
+          color: var(--mms-text);
+          font-variant-numeric: tabular-nums;
+          line-height: 1.25;
+        }
+
+        .kpi-val-text {
+          font-size: 0.98rem;
+          max-width: 120px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        .kpi-sub {
+          font-size: 0.7rem;
+          color: var(--mms-muted);
+        }
+
         .sw-grid {
           position: relative;
+          margin-top: 16px;
           display: grid;
           grid-template-columns: repeat(${cols}, minmax(0, 1fr));
           gap: 10px;
@@ -442,7 +634,7 @@ class ModernMehrfachSchalter extends HTMLElement {
             grid-template-columns: ${this._config.layout === 'list' || count === 1 ? '1fr' : 'repeat(2, minmax(0, 1fr))'};
           }
           ha-card {
-            padding: 15px 14px;
+            padding: 16px 16px 14px 16px;
           }
         }
 
@@ -484,7 +676,7 @@ class ModernMehrfachSchalter extends HTMLElement {
         .sw-icon-wrap {
           width: 38px;
           height: 38px;
-          border-radius: 11px;
+          border-radius: 50%;
           display: flex;
           align-items: center;
           justify-content: center;
@@ -493,13 +685,13 @@ class ModernMehrfachSchalter extends HTMLElement {
           color: var(--mms-muted);
           flex-shrink: 0;
           transition: all 0.22s ease;
-          --mdc-icon-size: 20px;
+          --mdc-icon-size: 19px;
         }
 
         .sw-tile.compact .sw-icon-wrap {
           width: 32px;
           height: 32px;
-          --mdc-icon-size: 18px;
+          --mdc-icon-size: 17px;
         }
 
         .sw-meta {
@@ -511,7 +703,7 @@ class ModernMehrfachSchalter extends HTMLElement {
         }
 
         .sw-name {
-          font-size: 0.9rem;
+          font-size: 0.91rem;
           font-weight: 600;
           color: var(--mms-text);
           white-space: nowrap;
@@ -522,6 +714,7 @@ class ModernMehrfachSchalter extends HTMLElement {
         .sw-sub {
           font-size: 0.74rem;
           color: var(--mms-muted);
+          font-variant-numeric: tabular-nums;
         }
 
         .sw-toggle {
@@ -552,6 +745,31 @@ class ModernMehrfachSchalter extends HTMLElement {
 
         .sw-tile.is-on .sw-thumb {
           transform: translateX(18px);
+        }
+
+        .footer-bar {
+          position: relative;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          margin-top: 14px;
+          padding-top: 12px;
+          border-top: 1px solid var(--mms-border);
+          font-size: 0.72rem;
+          color: var(--mms-muted);
+          flex-wrap: wrap;
+        }
+
+        .layout-badge {
+          padding: 3px 10px;
+          border-radius: 999px;
+          background: var(--mms-surface);
+          border: 1px solid var(--mms-border);
+          color: var(--mms-muted);
+          font-size: 0.71rem;
+          font-weight: 600;
+          white-space: nowrap;
         }
 
         .settings-panel {
@@ -617,7 +835,9 @@ class ModernMehrfachSchalter extends HTMLElement {
       <ha-card>
         <div class="ambient-glow" id="${this._uid}-ambient"></div>
         ${headerHtml}
+        ${heroHtml}
         <div class="sw-grid">${tilesHtml}</div>
+        ${footerHtml}
         <div class="settings-panel" id="${this._uid}-settings"></div>
       </ha-card>
     `;
@@ -652,11 +872,16 @@ class ModernMehrfachSchalter extends HTMLElement {
     const infos = this._config.entities.map((item) => this._getEntityInfo(item));
     const activeCount = infos.filter((i) => i.on).length;
     const total = infos.length;
+    const offCount = total - activeCount;
+
+    const lastChangedInfo = infos
+      .filter((i) => i.lastChangedTs > 0)
+      .sort((a, b) => b.lastChangedTs - a.lastChangedTs)[0] || null;
 
     const ambient = this.shadowRoot.getElementById(`${this._uid}-ambient`);
     if (ambient) {
       ambient.style.background = this._rgbCss(rgb);
-      ambient.style.opacity = activeCount > 0 ? (0.05 + (activeCount / total) * 0.08).toFixed(3) : '0';
+      ambient.style.opacity = activeCount > 0 ? (0.05 + (activeCount / total) * 0.09).toFixed(3) : '0';
     }
 
     const badge = this.shadowRoot.getElementById(`${this._uid}-header-badge`);
@@ -678,9 +903,7 @@ class ModernMehrfachSchalter extends HTMLElement {
     if (subEl) {
       subEl.textContent = this._config.subtitle
         ? this._config.subtitle
-        : activeCount > 0
-          ? `${activeCount} von ${total} aktiv`
-          : `Alle ${total === 1 ? 'Schalter' : total} aus`;
+        : `${total} Schalter · einzeln und gemeinsam`;
     }
 
     const allOnBtn = this.shadowRoot.getElementById(`${this._uid}-all-on`);
@@ -688,6 +911,36 @@ class ModernMehrfachSchalter extends HTMLElement {
     if (allOnBtn && allOffBtn) {
       allOnBtn.classList.toggle('active', activeCount === total && total > 0);
       allOffBtn.classList.toggle('active', activeCount === 0);
+    }
+
+    const heroCount = this.shadowRoot.getElementById(`${this._uid}-hero-count`);
+    const statusDot = this.shadowRoot.getElementById(`${this._uid}-status-dot`);
+    const statusText = this.shadowRoot.getElementById(`${this._uid}-status-text`);
+    const kpiOn = this.shadowRoot.getElementById(`${this._uid}-kpi-on`);
+    const kpiDotOn = this.shadowRoot.getElementById(`${this._uid}-kpi-dot-on`);
+    const kpiOff = this.shadowRoot.getElementById(`${this._uid}-kpi-off`);
+    const kpiLast = this.shadowRoot.getElementById(`${this._uid}-kpi-last`);
+    const kpiDotLast = this.shadowRoot.getElementById(`${this._uid}-kpi-dot-last`);
+    const kpiLastSub = this.shadowRoot.getElementById(`${this._uid}-kpi-last-sub`);
+
+    if (heroCount) {
+      heroCount.innerHTML = `${activeCount}<span class="hero-total"> / ${total}</span>`;
+      heroCount.style.color = activeCount > 0 ? this._rgbCss(rgb) : 'var(--mms-muted)';
+    }
+    if (statusDot) {
+      statusDot.style.background = activeCount > 0 ? this._rgbCss(rgb) : '#6b7280';
+      statusDot.style.boxShadow = activeCount > 0 ? `0 0 8px ${this._rgbCss(rgb, 0.75)}` : 'none';
+    }
+    if (statusText) {
+      statusText.textContent = activeCount > 0 ? `${activeCount} von ${total} eingeschaltet` : 'Alle ausgeschaltet';
+    }
+    if (kpiOn) kpiOn.textContent = `${activeCount} / ${total}`;
+    if (kpiDotOn) kpiDotOn.style.background = activeCount > 0 ? this._rgbCss(rgb) : '#6b7280';
+    if (kpiOff) kpiOff.textContent = String(offCount);
+    if (kpiLast && lastChangedInfo) {
+      kpiLast.textContent = lastChangedInfo.name;
+      if (kpiDotLast) kpiDotLast.style.background = lastChangedInfo.on ? this._rgbCss(rgb) : '#6b7280';
+      if (kpiLastSub) kpiLastSub.textContent = lastChangedInfo.on ? 'geschaltet' : 'ausgeschaltet';
     }
 
     infos.forEach((info, i) => {
@@ -734,6 +987,7 @@ class ModernMehrfachSchalter extends HTMLElement {
         <div class="swatches">
           ${ACCENT_SWATCHES.map((c) => `<button class="swatch-btn" data-swatch="${c}" style="background:${c};"></button>`).join('')}
         </div>
+        <label><input type="checkbox" id="${this._uid}-s-hero" ${this._config.show_hero ? 'checked' : ''} /> KPI-Kacheln (Aktiv/Aus/Letzte)</label>
         <label><input type="checkbox" id="${this._uid}-s-list" ${this._config.layout === 'list' ? 'checked' : ''} /> Listen-Ansicht</label>
         <label><input type="checkbox" id="${this._uid}-s-compact" ${this._config.compact ? 'checked' : ''} /> Kompakt</label>
       </div>
@@ -743,288 +997,4 @@ class ModernMehrfachSchalter extends HTMLElement {
     `;
 
     panel.querySelector(`#${this._uid}-s-color`).addEventListener('input', (e) => {
-      this._config.accent_color = e.target.value;
-      this.style.setProperty('--mms-accent', e.target.value);
-      this._updateState();
-    });
-
-    panel.querySelectorAll('[data-swatch]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const c = btn.getAttribute('data-swatch');
-        this._config.accent_color = c;
-        panel.querySelector(`#${this._uid}-s-color`).value = c;
-        this.style.setProperty('--mms-accent', c);
-        this._updateState();
-      });
-    });
-
-    panel.querySelector(`#${this._uid}-s-list`).addEventListener('change', (e) => {
-      this._config.layout = e.target.checked ? 'list' : 'grid';
-      this._structKey = '';
-      this.setConfig(this._config);
-    });
-
-    panel.querySelector(`#${this._uid}-s-compact`).addEventListener('change', (e) => {
-      this._config.compact = e.target.checked;
-      this._structKey = '';
-      this.setConfig(this._config);
-    });
-
-    panel.querySelector(`#${this._uid}-s-copy`).addEventListener('click', async (e) => {
-      const yaml = this._generateYaml();
-      try {
-        await navigator.clipboard.writeText(yaml);
-        e.target.textContent = 'Kopiert!';
-        setTimeout(() => { e.target.textContent = 'YAML für Dashboard kopieren'; }, 2000);
-      } catch {
-        prompt('YAML kopieren:', yaml);
-      }
-    });
-  }
-
-  _generateYaml() {
-    const entitiesYaml = this._config.entities
-      .map((e) => {
-        let block = `  - entity: ${e.entity}`;
-        if (e.name) block += `\n    name: "${e.name}"`;
-        if (e.icon) block += `\n    icon: "${e.icon}"`;
-        return block;
-      })
-      .join('\n');
-
-    return `type: custom:modern-mehrfach-schalter
-title: "${this._config.title}"
-subtitle: "${this._config.subtitle}"
-accent_color: "${this._config.accent_color}"
-layout: ${this._config.layout}
-show_master: ${this._config.show_master}
-show_header: ${this._config.show_header}
-compact: ${this._config.compact}
-entities:
-${entitiesYaml}`;
-  }
-}
-
-class ModernMehrfachSchalterEditor extends HTMLElement {
-  constructor() {
-    super();
-    this.attachShadow({ mode: 'open' });
-    this._config = { entities: [] };
-    this._hass = null;
-  }
-
-  setConfig(config) {
-    const raw = Array.isArray(config.entities) ? config.entities : [];
-    this._config = {
-      title: 'Schalter',
-      subtitle: '',
-      accent_color: '#10b981',
-      layout: 'grid',
-      show_master: true,
-      show_header: true,
-      compact: false,
-      ...config,
-      entities: raw.slice(0, 6).map((item) =>
-        typeof item === 'string'
-          ? { entity: item, name: '', icon: '' }
-          : { entity: item.entity || '', name: item.name || '', icon: item.icon || '' }
-      )
-    };
-    this._render();
-  }
-
-  set hass(hass) {
-    this._hass = hass;
-    const dl = this.shadowRoot?.getElementById('switch-entities-list');
-    if (dl && dl.children.length === 0) this._populateDatalist(dl);
-  }
-
-  _populateDatalist(dl) {
-    if (!this._hass?.states) return;
-    const allowed = ['switch.', 'input_boolean.', 'light.', 'fan.'];
-    const ids = Object.keys(this._hass.states).filter((eid) => allowed.some((p) => eid.startsWith(p)));
-    dl.innerHTML = ids
-      .map((eid) => `<option value="${eid}">${this._hass.states[eid].attributes?.friendly_name || eid}</option>`)
-      .join('');
-  }
-
-  _emitChange() {
-    this.dispatchEvent(
-      new CustomEvent('config-changed', {
-        detail: { config: this._config },
-        bubbles: true,
-        composed: true
-      })
-    );
-  }
-
-  _esc(s) {
-    return String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  }
-
-  _render() {
-    this.shadowRoot.innerHTML = `
-      <style>
-        .editor { display: flex; flex-direction: column; gap: 12px; padding: 8px 0; font-family: inherit; }
-        .row { display: flex; flex-direction: column; gap: 4px; }
-        .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        .row-inline { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-        label { font-size: 0.84rem; font-weight: 600; color: var(--primary-text-color); }
-        input[type="text"], select {
-          padding: 8px 10px; border-radius: 8px; border: 1px solid var(--divider-color, #444);
-          background: var(--card-background-color, #1c1c1e); color: var(--primary-text-color, #fff);
-          font-size: 0.88rem; width: 100%; box-sizing: border-box;
-        }
-        .ent-row { display: grid; grid-template-columns: 1.2fr 0.9fr 0.8fr auto; gap: 6px; align-items: center; margin-bottom: 6px; }
-        .btn {
-          background: var(--secondary-background-color, #2a2a2e); border: 1px solid var(--divider-color, #444);
-          color: var(--primary-text-color, #fff); border-radius: 8px; padding: 6px 10px;
-          font-size: 0.8rem; font-weight: 600; cursor: pointer;
-        }
-      </style>
-
-      <datalist id="switch-entities-list"></datalist>
-
-      <div class="editor">
-        <div class="row-2">
-          <div class="row">
-            <label>Kartentitel</label>
-            <input type="text" id="ed-title" value="${this._esc(this._config.title)}" />
-          </div>
-          <div class="row">
-            <label>Untertitel (optional)</label>
-            <input type="text" id="ed-subtitle" value="${this._esc(this._config.subtitle)}" placeholder="leer = automatisch" />
-          </div>
-        </div>
-
-        <div class="row-2">
-          <div class="row">
-            <label>Layout</label>
-            <select id="ed-layout">
-              <option value="grid" ${this._config.layout !== 'list' ? 'selected' : ''}>Automatisches Raster</option>
-              <option value="list" ${this._config.layout === 'list' ? 'selected' : ''}>Liste (untereinander)</option>
-            </select>
-          </div>
-          <div class="row-inline" style="padding-top:18px;">
-            <label>Akzentfarbe</label>
-            <input type="color" id="ed-accent" value="${this._esc(this._config.accent_color)}" />
-          </div>
-        </div>
-
-        <div class="row-inline">
-          <label>Header anzeigen</label>
-          <input type="checkbox" id="ed-header" ${this._config.show_header !== false ? 'checked' : ''} />
-        </div>
-        <div class="row-inline">
-          <label>"Alle aus / Alle an" Buttons (ab 2 Schaltern)</label>
-          <input type="checkbox" id="ed-master" ${this._config.show_master !== false ? 'checked' : ''} />
-        </div>
-        <div class="row-inline">
-          <label>Kompakte Kachelhöhe</label>
-          <input type="checkbox" id="ed-compact" ${this._config.compact === true ? 'checked' : ''} />
-        </div>
-
-        <div class="row">
-          <label>Schalter (1 bis 6)</label>
-          ${this._config.entities
-            .map(
-              (item, i) => `
-            <div class="ent-row">
-              <input type="text" list="switch-entities-list" data-ent-id="${i}" value="${this._esc(item.entity)}" placeholder="switch.geraet_${i + 1}" />
-              <input type="text" data-ent-name="${i}" value="${this._esc(item.name)}" placeholder="Name" />
-              <input type="text" data-ent-icon="${i}" value="${this._esc(item.icon)}" placeholder="mdi:power" />
-              <button class="btn" data-ent-del="${i}" title="Entfernen">×</button>
-            </div>
-          `
-            )
-            .join('')}
-          ${this._config.entities.length < 6 ? `<button class="btn" id="ed-add" style="align-self:flex-start;">+ Schalter hinzufügen</button>` : ''}
-        </div>
-      </div>
-    `;
-
-    this._populateDatalist(this.shadowRoot.getElementById('switch-entities-list'));
-
-    this.shadowRoot.getElementById('ed-title').addEventListener('input', (e) => {
-      this._config = { ...this._config, title: e.target.value };
-      this._emitChange();
-    });
-    this.shadowRoot.getElementById('ed-subtitle').addEventListener('input', (e) => {
-      this._config = { ...this._config, subtitle: e.target.value };
-      this._emitChange();
-    });
-    this.shadowRoot.getElementById('ed-layout').addEventListener('change', (e) => {
-      this._config = { ...this._config, layout: e.target.value };
-      this._emitChange();
-    });
-    this.shadowRoot.getElementById('ed-accent').addEventListener('input', (e) => {
-      this._config = { ...this._config, accent_color: e.target.value };
-      this._emitChange();
-    });
-    this.shadowRoot.getElementById('ed-header').addEventListener('change', (e) => {
-      this._config = { ...this._config, show_header: e.target.checked };
-      this._emitChange();
-    });
-    this.shadowRoot.getElementById('ed-master').addEventListener('change', (e) => {
-      this._config = { ...this._config, show_master: e.target.checked };
-      this._emitChange();
-    });
-    this.shadowRoot.getElementById('ed-compact').addEventListener('change', (e) => {
-      this._config = { ...this._config, compact: e.target.checked };
-      this._emitChange();
-    });
-
-    this.shadowRoot.querySelectorAll('[data-ent-id]').forEach((el) => {
-      el.addEventListener('change', (e) => {
-        const idx = Number(e.target.getAttribute('data-ent-id'));
-        const next = this._config.entities.map((it, i) => (i === idx ? { ...it, entity: e.target.value.trim() } : it));
-        this._config = { ...this._config, entities: next };
-        this._emitChange();
-      });
-    });
-    this.shadowRoot.querySelectorAll('[data-ent-name]').forEach((el) => {
-      el.addEventListener('input', (e) => {
-        const idx = Number(e.target.getAttribute('data-ent-name'));
-        const next = this._config.entities.map((it, i) => (i === idx ? { ...it, name: e.target.value } : it));
-        this._config = { ...this._config, entities: next };
-        this._emitChange();
-      });
-    });
-    this.shadowRoot.querySelectorAll('[data-ent-icon]').forEach((el) => {
-      el.addEventListener('input', (e) => {
-        const idx = Number(e.target.getAttribute('data-ent-icon'));
-        const next = this._config.entities.map((it, i) => (i === idx ? { ...it, icon: e.target.value.trim() } : it));
-        this._config = { ...this._config, entities: next };
-        this._emitChange();
-      });
-    });
-    this.shadowRoot.querySelectorAll('[data-ent-del]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        if (this._config.entities.length <= 1) return;
-        const idx = Number(e.target.getAttribute('data-ent-del'));
-        this._config = { ...this._config, entities: this._config.entities.filter((_, i) => i !== idx) };
-        this._emitChange();
-        this._render();
-      });
-    });
-    this.shadowRoot.getElementById('ed-add')?.addEventListener('click', () => {
-      if (this._config.entities.length >= 6) return;
-      this._config = {
-        ...this._config,
-        entities: [...this._config.entities, { entity: '', name: `Schalter ${this._config.entities.length + 1}`, icon: 'mdi:power' }]
-      };
-      this._emitChange();
-      this._render();
-    });
-  }
-}
-
-customElements.define('modern-mehrfach-schalter', ModernMehrfachSchalter);
-customElements.define('modern-mehrfach-schalter-editor', ModernMehrfachSchalterEditor);
-
-window.customCards = window.customCards || [];
-window.customCards.push({
-  type: 'modern-mehrfach-schalter',
-  name: 'Modern Mehrfach-Schalter',
-  description: 'Moderne Schalter-Karte für 1 bis 6 Geräte mit automatischem Raster, Master-Steuerung und Dark-/Light-Mode.'
-});
+      this._config.accent_color = e.target.
