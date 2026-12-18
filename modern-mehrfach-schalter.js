@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Modern Mehrfach-Schalter for Home Assistant (v1.1)
  * Design-System passend zur modern-temp-card & modern-mehrfach-dimm-schalter:
  * - Hero-Zeile mit großer Aktiv-Anzeige (z. B. 2 / 4), Status-Pill & 3 KPI-Kacheln (Aktiv, Aus, Letzte)
@@ -569,11 +569,12 @@ class ModernMehrfachSchalter extends HTMLElement {
           display: flex;
           align-items: stretch;
           gap: 10px;
-          flex-wrap: wrap;
+          flex-wrap: nowrap;
         }
 
         .kpi-box {
-          min-width: 108px;
+          flex: 1 1 0;
+          min-width: 0;
           background: var(--mms-surface);
           border: 1px solid var(--mms-border);
           border-radius: 12px;
